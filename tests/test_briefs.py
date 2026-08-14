@@ -71,6 +71,15 @@ class TestBudgetEnforcement(unittest.TestCase):
         with self.assertRaises(BriefBudgetError):
             build_brief(finding, policy=BudgetPolicy(strict=True))
 
+    def test_raw_file_dump_gets_the_specific_diagnosis(self):
+        # A 10k-char item must be diagnosed as a pasted file (with the
+        # remediation hint), not as a generic over-cap truncation warning.
+        finding = make_finding(evidence=["x" * 10_000])
+        violations = check_finding(finding)
+        self.assertEqual(len(violations), 1)
+        self.assertIn("pasted file", violations[0])
+        self.assertIn("path:line", violations[0])
+
     def test_multiline_source_ref_flagged(self):
         finding = make_finding(source_refs=["def foo():\n    pass"])
         violations = check_finding(finding)
