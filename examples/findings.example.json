@@ -1,0 +1,27 @@
+[
+  {
+    "id": "AUDIT-042",
+    "claim": "UserPaymentObserver is registered but never instantiated, so payment events are silently dropped.",
+    "evidence": [
+      "context.py:237 defines UserPaymentObserver; grep shows no constructor call anywhere",
+      "payment events logged as emitted, no corresponding handler log lines"
+    ],
+    "source_refs": ["context.py:237", "events/registry.py:41"]
+  },
+  {
+    "id": "AUDIT-043",
+    "claim": "The sync worker retry loop has no backoff and will hammer the API on outage.",
+    "evidence": ["worker.py:88 — while True with immediate retry, no sleep or jitter"],
+    "source_refs": ["worker.py:88"]
+  },
+  {
+    "id": "AUDIT-044",
+    "claim": "The CSV exporter writes user emails without the masking applied elsewhere.",
+    "evidence": [
+      "export/csv.py:53 writes row.email directly",
+      "api/serializers.py:120 masks the same field for JSON responses"
+    ],
+    "source_refs": ["export/csv.py:53", "api/serializers.py:120"],
+    "context": "masking policy introduced in PR #211"
+  }
+]
