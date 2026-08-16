@@ -7,11 +7,29 @@ from typing import Any, Dict, List, Sequence
 
 from .models import CONFIRMED, REFUTED, UNCLEAR, VERDICT_VALUES, Verdict
 
+# Retry logic keys on this exact sentinel; runner.py imports it.
+UNPARSEABLE = "unparseable response"
+
 _VERDICT_RE = re.compile(
-    r"verdict\s*[:=]\s*\**\s*(confirmed|refuted|unclear)", re.IGNORECASE
+    r"verdict\s*\**\s*[:=]\s*\**\s*(confirmed|refuted|unclear)", re.IGNORECASE
 )
-_REASON_RE = re.compile(r"reason\s*[:=]\s*(.+)", re.IGNORECASE)
+# The brief template itself contains "VERDICT: confirmed | refuted | unclear";
+# a model echoing that line must not be parsed as an answer.
+_TEMPLATE_ECHO_RE = re.compile(r"^\s*\|\s*(confirmed|refuted|unclear)", re.IGNORECASE)
+# Multiline REASON: capture until a blank line or the next ALL-CAPS "KEY:" line.
+_REASON_RE = re.compile(
+    r"reason\s*\**\s*[:=]\s*\**\s*(.+?)(?=\n\s*\n|\n[A-Z][A-Z ]*\s*[:=]|\Z)",
+    re.IGNORECASE | re.DOTALL,
+)
 _YESNO_RE = re.compile(r"^\s*\**\s*(yes|no)\b[.,:!]?\s*(.*)", re.IGNORECASE | re.DOTALL)
+
+
+def _real_verdict_matches(text: str):
+    """All VERDICT matches that are answers, not echoes of the brief template."""
+    return [
+        m for m in _VERDICT_RE.finditer(text)
+        if not _TEMPLATE_ECHO_RE.match(text[m.end():])
+    ]
 
 
 def parse_verdict(finding_id: str, response: str, attempts: int = 1) -> Verdict:
@@ -26,9 +44,10 @@ def parse_verdict(finding_id: str, response: str, attempts: int = 1) -> Verdict:
     """
     text = (response or "").strip()
 
-    m = _VERDICT_RE.search(text)
-    if m:
-        reason_m = _REASON_RE.search(text)
+    matches = _real_verdict_matches(text)
+    if matches:
+        m = matches[-1]  # last real match wins over earlier deliberation
+        reason_m = _REASON_RE.search(text, m.end())
         return Verdict(
             finding_id=finding_id,
             verdict=m.group(1).lower(),
@@ -66,7 +85,7 @@ def parse_verdict(finding_id: str, response: str, attempts: int = 1) -> Verdict:
     return Verdict(
         finding_id=finding_id,
         verdict=UNCLEAR,
-        reason="unparseable response",
+        reason=UNPARSEABLE,
         attempts=attempts,
         raw=text,
     )

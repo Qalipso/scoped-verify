@@ -1,6 +1,14 @@
 import unittest
 
-from scoped_verify import CONFIRMED, REFUTED, UNCLEAR, aggregate, parse_verdict, render_report
+from scoped_verify import (
+    CONFIRMED,
+    REFUTED,
+    UNCLEAR,
+    UNPARSEABLE,
+    aggregate,
+    parse_verdict,
+    render_report,
+)
 
 
 class TestParseVerdict(unittest.TestCase):
@@ -12,6 +20,49 @@ class TestParseVerdict(unittest.TestCase):
     def test_case_and_markdown_tolerant(self):
         v = parse_verdict("A-1", "**Verdict:** Confirmed\n**Reason:** matches the source")
         self.assertEqual(v.verdict, CONFIRMED)
+
+    def test_markdown_bold_before_colon(self):
+        v = parse_verdict("A-1", "**VERDICT**: confirmed\n**REASON**: matches the code")
+        self.assertEqual(v.verdict, CONFIRMED)
+        self.assertEqual(v.reason, "matches the code")
+
+    def test_template_echo_is_not_an_answer(self):
+        # A model that repeats the brief's format line before answering must
+        # be parsed by its actual answer, not the echoed template.
+        v = parse_verdict(
+            "A-1",
+            "Reply format is VERDICT: confirmed | refuted | unclear.\n"
+            "VERDICT: refuted\nREASON: the claim is wrong",
+        )
+        self.assertEqual(v.verdict, REFUTED)
+
+    def test_template_echo_alone_is_unparseable(self):
+        v = parse_verdict("A-1", "VERDICT: confirmed | refuted | unclear\nREASON: <one or two sentences>")
+        self.assertEqual(v.verdict, UNCLEAR)
+        self.assertEqual(v.reason, UNPARSEABLE)
+
+    def test_last_verdict_wins_over_deliberation(self):
+        v = parse_verdict(
+            "A-1",
+            "At first glance VERDICT: confirmed seemed right.\n"
+            "But line 12 disproves it.\nVERDICT: refuted\nREASON: see line 12",
+        )
+        self.assertEqual(v.verdict, REFUTED)
+        self.assertEqual(v.reason, "see line 12")
+
+    def test_reason_before_verdict_is_ignored(self):
+        v = parse_verdict(
+            "A-1",
+            "The reason: I checked the file.\nVERDICT: confirmed\nREASON: line 42 matches",
+        )
+        self.assertEqual(v.reason, "line 42 matches")
+
+    def test_multiline_reason_captured(self):
+        v = parse_verdict(
+            "A-1",
+            "VERDICT: refuted\nREASON: first line of reason.\nSecond line with the key detail.",
+        )
+        self.assertIn("key detail", v.reason)
 
     def test_json_response(self):
         v = parse_verdict("A-1", '{"verdict": "confirmed", "reason": "checked"}')

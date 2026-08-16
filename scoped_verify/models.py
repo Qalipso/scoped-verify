@@ -49,11 +49,23 @@ class Finding:
     def from_dict(cls, data: Dict[str, Any]) -> "Finding":
         if not isinstance(data, dict):
             raise FindingError(f"finding must be an object, got {type(data).__name__}")
+
+        def as_list(key: str) -> List[str]:
+            value = data.get(key, [])
+            if isinstance(value, str):  # a lone string is a common, benign mistake
+                return [value]
+            if not isinstance(value, list):
+                raise FindingError(
+                    f"finding {data.get('id', '?')!r}: '{key}' must be an array "
+                    f"of strings, got {type(value).__name__}"
+                )
+            return [str(item) for item in value]
+
         return cls(
             id=str(data.get("id", "")),
             claim=str(data.get("claim", "")),
-            evidence=[str(e) for e in data.get("evidence", [])],
-            source_refs=[str(r) for r in data.get("source_refs", [])],
+            evidence=as_list("evidence"),
+            source_refs=as_list("source_refs"),
             context=str(data.get("context", "")),
         )
 

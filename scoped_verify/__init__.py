@@ -24,7 +24,7 @@ from .models import (
     Verdict,
 )
 from .runner import run_brief, run_briefs
-from .verdicts import aggregate, parse_verdict, render_report
+from .verdicts import UNPARSEABLE, aggregate, parse_verdict, render_report
 
 __version__ = "0.1.0"
 
@@ -38,6 +38,7 @@ __all__ = [
     "FindingError",
     "REFUTED",
     "UNCLEAR",
+    "UNPARSEABLE",
     "Verdict",
     "aggregate",
     "build_brief",

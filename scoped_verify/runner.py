@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import Callable, List, Optional, Sequence
 
 from .models import UNCLEAR, Brief, Verdict
-from .verdicts import parse_verdict
+from .verdicts import UNPARSEABLE, parse_verdict
 
 CallFn = Callable[[str], str]
 RetryHook = Callable[[str, int, str], None]
@@ -34,9 +34,9 @@ def run_brief(brief: Brief, call: CallFn, max_attempts: int = 2,
                 on_retry(brief.id, attempt, last_note)
             continue
         verdict = parse_verdict(brief.id, response, attempts=attempt)
-        if verdict.verdict != UNCLEAR or verdict.reason != "unparseable response":
+        if verdict.verdict != UNCLEAR or verdict.reason != UNPARSEABLE:
             return verdict
-        last_note = "unparseable response"
+        last_note = UNPARSEABLE
         if on_retry and attempt < max_attempts:
             on_retry(brief.id, attempt, last_note)
     return Verdict(

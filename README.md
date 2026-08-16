@@ -20,9 +20,9 @@ expensive way to be wrong:
 **Measured incident** (one real audit session, 2026-07-02, 13-agent
 workflow): the verify stage was given full audit output + all source files.
 4 of 6 verify agents stalled and retried 2–3×, burning **789k tokens — 56%
-of the whole workflow — a 5.6× inflation** over the clean stage. A
-comparison workflow in the same session whose stage outputs were small and
-structured had **zero** stalls. Sample size: one session; the ~50% projected
+of the whole workflow — a 5.6× inflation** over what those agents were
+expected to cost without retries. A comparison workflow in the same session
+whose stage outputs were small and structured had **zero** stalls. Sample size: one session; the ~50% projected
 saving from switching to narrow briefs is a projection from those numbers,
 not a controlled benchmark. Treat it accordingly.
 
@@ -102,7 +102,8 @@ pre-dispatch gate so the anti-pattern cannot ship at all:
 
 ```python
 from scoped_verify import BudgetPolicy, build_briefs
-build_briefs(findings, policy=BudgetPolicy(strict=True))  # raises BriefBudgetError
+# raises BriefBudgetError on any budget violation:
+build_briefs(findings, policy=BudgetPolicy(strict=True))
 ```
 
 ## When NOT to use this
